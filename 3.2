@@ -1,0 +1,412 @@
+/* ============================================================
+   JAVA APPLICATIONS USING SPRING AND HIBERNATE
+   ============================================================
+   NOTE:
+   - For demonstration purposes, this code assumes proper setup of:
+     * MySQL database
+     * Hibernate configuration (hibernate.cfg.xml)
+     * Spring dependencies (spring-context, spring-orm, hibernate-core)
+   - Package structure and file placement should match your IDE/project setup.
+*/
+
+/* ============================================================
+   PART A: Dependency Injection in Spring Using Java-Based Config
+   ============================================================ */
+
+// ---------- Course.java ----------
+package com.example.springdi;
+
+public class Course {
+    private String courseName;
+
+    public Course(String courseName) {
+        this.courseName = courseName;
+    }
+
+    public String getCourseName() {
+        return courseName;
+    }
+
+    public void displayCourse() {
+        System.out.println("Enrolled Course: " + courseName);
+    }
+}
+
+// ---------- Student.java ----------
+package com.example.springdi;
+
+public class Student {
+    private Course course;
+
+    public Student(Course course) {  // Constructor-based injection
+        this.course = course;
+    }
+
+    public void showDetails() {
+        System.out.println("Student is successfully registered for:");
+        course.displayCourse();
+    }
+}
+
+// ---------- AppConfig.java ----------
+package com.example.springdi;
+
+import org.springframework.context.annotation.*;
+
+@Configuration
+public class AppConfig {
+
+    @Bean
+    public Course courseBean() {
+        return new Course("Spring and Hibernate Integration");
+    }
+
+    @Bean
+    public Student studentBean() {
+        return new Student(courseBean());
+    }
+}
+
+// ---------- MainApp.java ----------
+package com.example.springdi;
+
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+
+public class MainApp {
+    public static void main(String[] args) {
+        AnnotationConfigApplicationContext context =
+                new AnnotationConfigApplicationContext(AppConfig.class);
+
+        Student student = context.getBean(Student.class);
+        student.showDetails();
+
+        context.close();
+    }
+}
+
+/* ============================================================
+   PART B: Hibernate Application for Student CRUD Operations
+   ============================================================ */
+
+// ---------- StudentEntity.java ----------
+package com.example.hibernatecrud;
+
+import javax.persistence.*;
+
+@Entity
+@Table(name = "student")
+public class StudentEntity {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private int id;
+
+    @Column(name = "name")
+    private String name;
+
+    @Column(name = "course")
+    private String course;
+
+    @Column(name = "fee")
+    private double fee;
+
+    public StudentEntity() {}
+
+    public StudentEntity(String name, String course, double fee) {
+        this.name = name;
+        this.course = course;
+        this.fee = fee;
+    }
+
+    // Getters and Setters
+    public int getId() { return id; }
+    public String getName() { return name; }
+    public String getCourse() { return course; }
+    public double getFee() { return fee; }
+
+    public void setName(String name) { this.name = name; }
+    public void setCourse(String course) { this.course = course; }
+    public void setFee(double fee) { this.fee = fee; }
+}
+
+// ---------- HibernateUtil.java ----------
+package com.example.hibernatecrud;
+
+import org.hibernate.*;
+import org.hibernate.cfg.Configuration;
+
+public class HibernateUtil {
+    private static final SessionFactory sessionFactory;
+
+    static {
+        try {
+            sessionFactory = new Configuration().configure("hibernate.cfg.xml").buildSessionFactory();
+        } catch (Throwable ex) {
+            throw new ExceptionInInitializerError(ex);
+        }
+    }
+
+    public static SessionFactory getSessionFactory() {
+        return sessionFactory;
+    }
+}
+
+// ---------- StudentDAO.java ----------
+package com.example.hibernatecrud;
+
+import org.hibernate.*;
+import java.util.List;
+
+public class StudentDAO {
+
+    public void createStudent(StudentEntity student) {
+        Session session = HibernateUtil.getSessionFactory().openSession();
+        Transaction tx = session.beginTransaction();
+        session.save(student);
+        tx.commit();
+        session.close();
+        System.out.println("Student added successfully!");
+    }
+
+    public StudentEntity readStudent(int id) {
+        Session session = HibernateUtil.getSessionFactory().openSession();
+        StudentEntity student = session.get(StudentEntity.class, id);
+        session.close();
+        return student;
+    }
+
+    public void updateStudent(int id, String newCourse) {
+        Session session = HibernateUtil.getSessionFactory().openSession();
+        Transaction tx = session.beginTransaction();
+        StudentEntity student = session.get(StudentEntity.class, id);
+        if (student != null) {
+            student.setCourse(newCourse);
+            session.update(student);
+            tx.commit();
+            System.out.println("Student updated successfully!");
+        } else {
+            System.out.println("Student not found!");
+        }
+        session.close();
+    }
+
+    public void deleteStudent(int id) {
+        Session session = HibernateUtil.getSessionFactory().openSession();
+        Transaction tx = session.beginTransaction();
+        StudentEntity student = session.get(StudentEntity.class, id);
+        if (student != null) {
+            session.delete(student);
+            tx.commit();
+            System.out.println("Student deleted successfully!");
+        }
+        session.close();
+    }
+
+    public void listStudents() {
+        Session session = HibernateUtil.getSessionFactory().openSession();
+        List<StudentEntity> students = session.createQuery("from StudentEntity", StudentEntity.class).list();
+        for (StudentEntity s : students) {
+            System.out.println(s.getId() + " | " + s.getName() + " | " + s.getCourse() + " | " + s.getFee());
+        }
+        session.close();
+    }
+}
+
+// ---------- HibernateMain.java ----------
+package com.example.hibernatecrud;
+
+public class HibernateMain {
+    public static void main(String[] args) {
+        StudentDAO dao = new StudentDAO();
+
+        // CREATE
+        dao.createStudent(new StudentEntity("John", "Java", 5000));
+
+        // READ
+        StudentEntity s = dao.readStudent(1);
+        if (s != null) System.out.println("Fetched: " + s.getName());
+
+        // UPDATE
+        dao.updateStudent(1, "Spring Boot");
+
+        // DELETE
+        dao.deleteStudent(2);
+
+        // LIST
+        dao.listStudents();
+    }
+}
+
+/* ---------- hibernate.cfg.xml ----------
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE hibernate-configuration PUBLIC "-//Hibernate/Hibernate Configuration DTD//EN"
+        "http://hibernate.sourceforge.net/hibernate-configuration-3.0.dtd">
+<hibernate-configuration>
+    <session-factory>
+        <property name="hibernate.dialect">org.hibernate.dialect.MySQL8Dialect</property>
+        <property name="hibernate.connection.driver_class">com.mysql.cj.jdbc.Driver</property>
+        <property name="hibernate.connection.url">jdbc:mysql://localhost:3306/schooldb</property>
+        <property name="hibernate.connection.username">root</property>
+        <property name="hibernate.connection.password">root</property>
+        <property name="hibernate.hbm2ddl.auto">update</property>
+        <mapping class="com.example.hibernatecrud.StudentEntity"/>
+    </session-factory>
+</hibernate-configuration>
+*/
+
+/* ============================================================
+   PART C: Transaction Management Using Spring + Hibernate
+   ============================================================ */
+
+// ---------- Account.java ----------
+package com.example.bankapp;
+
+import javax.persistence.*;
+
+@Entity
+@Table(name = "account")
+public class Account {
+    @Id
+    private int accNo;
+
+    @Column
+    private String holderName;
+
+    @Column
+    private double balance;
+
+    public Account() {}
+    public Account(int accNo, String holderName, double balance) {
+        this.accNo = accNo;
+        this.holderName = holderName;
+        this.balance = balance;
+    }
+
+    // Getters & Setters
+    public int getAccNo() { return accNo; }
+    public void setAccNo(int accNo) { this.accNo = accNo; }
+    public String getHolderName() { return holderName; }
+    public void setHolderName(String holderName) { this.holderName = holderName; }
+    public double getBalance() { return balance; }
+    public void setBalance(double balance) { this.balance = balance; }
+}
+
+// ---------- AccountDAO.java ----------
+package com.example.bankapp;
+
+import org.hibernate.*;
+import org.springframework.stereotype.Repository;
+import javax.transaction.Transactional;
+
+@Repository
+public class AccountDAO {
+
+    private final SessionFactory sessionFactory;
+
+    public AccountDAO(SessionFactory sessionFactory) {
+        this.sessionFactory = sessionFactory;
+    }
+
+    public Account getAccount(int accNo) {
+        return sessionFactory.getCurrentSession().get(Account.class, accNo);
+    }
+
+    public void updateAccount(Account account) {
+        sessionFactory.getCurrentSession().update(account);
+    }
+}
+
+// ---------- BankService.java ----------
+package com.example.bankapp;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class BankService {
+
+    private final AccountDAO accountDAO;
+
+    public BankService(AccountDAO accountDAO) {
+        this.accountDAO = accountDAO;
+    }
+
+    @Transactional
+    public void transferMoney(int fromAcc, int toAcc, double amount) {
+        Account sender = accountDAO.getAccount(fromAcc);
+        Account receiver = accountDAO.getAccount(toAcc);
+
+        if (sender.getBalance() < amount) {
+            throw new RuntimeException("Insufficient balance!");
+        }
+
+        sender.setBalance(sender.getBalance() - amount);
+        receiver.setBalance(receiver.getBalance() + amount);
+
+        accountDAO.updateAccount(sender);
+        accountDAO.updateAccount(receiver);
+
+        System.out.println("Transfer successful from " + fromAcc + " to " + toAcc);
+    }
+}
+
+// ---------- SpringConfig.java ----------
+package com.example.bankapp;
+
+import org.springframework.context.annotation.*;
+import org.hibernate.*;
+import org.springframework.orm.hibernate5.*;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import javax.sql.DataSource;
+
+@Configuration
+@ComponentScan(basePackages = "com.example.bankapp")
+@EnableTransactionManagement
+public class SpringConfig {
+
+    @Bean
+    public DataSource dataSource() {
+        DriverManagerDataSource ds = new DriverManagerDataSource();
+        ds.setDriverClassName("com.mysql.cj.jdbc.Driver");
+        ds.setUrl("jdbc:mysql://localhost:3306/bankdb");
+        ds.setUsername("root");
+        ds.setPassword("root");
+        return ds;
+    }
+
+    @Bean
+    public LocalSessionFactoryBean sessionFactory() {
+        LocalSessionFactoryBean factory = new LocalSessionFactoryBean();
+        factory.setDataSource(dataSource());
+        factory.setPackagesToScan("com.example.bankapp");
+        java.util.Properties props = new java.util.Properties();
+        props.put("hibernate.dialect", "org.hibernate.dialect.MySQL8Dialect");
+        props.put("hibernate.hbm2ddl.auto", "update");
+        factory.setHibernateProperties(props);
+        return factory;
+    }
+
+    @Bean
+    public HibernateTransactionManager transactionManager(SessionFactory sessionFactory) {
+        return new HibernateTransactionManager(sessionFactory);
+    }
+}
+
+// ---------- BankMain.java ----------
+package com.example.bankapp;
+
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+
+public class BankMain {
+    public static void main(String[] args) {
+        AnnotationConfigApplicationContext ctx = new AnnotationConfigApplicationContext(SpringConfig.class);
+        BankService service = ctx.getBean(BankService.class);
+
+        try {
+            service.transferMoney(101, 102, 2000.0);
+        } catch (Exception e) {
+            System.out.println("Transaction failed: " + e.getMessage());
+        }
+
+        ctx.close();
+    }
+}
